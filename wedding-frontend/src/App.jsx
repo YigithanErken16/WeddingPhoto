@@ -25,7 +25,7 @@ function App() {
 
     const API_BASE_URL = isLocal
         ? `http://${window.location.hostname}:8080/rest/api/photo`
-        : `https://${window.location.hostname}/rest/api/photo`;
+        : `https://weddingphoto-production-a716.up.railway.app/rest/api/photo`;
 
     const fetchPhotos = async () => {
         try {
