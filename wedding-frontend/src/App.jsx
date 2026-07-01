@@ -159,7 +159,7 @@ function App() {
             const blobUrl = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = blobUrl;
-            link.setAttribute('download', `tufan_ilayda_${id}.jpg`);
+            link.setAttribute('download', `ilayda_tufan_${id}.jpg`);
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -181,7 +181,7 @@ function App() {
             const url = window.URL.createObjectURL(new Blob([res.data]));
             const link = document.createElement('a');
             link.href = url;
-            link.setAttribute('download', 'tufan_ilayda_arsiv.zip');
+            link.setAttribute('download', 'ilayda_tufan_arsiv.zip');
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -303,7 +303,7 @@ function App() {
             {/* HEADER */}
             <div className="header-section">
                 <div className="title-group">
-                    <h1 className="main-title">Tufan & İlayda</h1>
+                    <h1 className="main-title">İlayda & Tufan</h1>
                     <p className="couple-subtitle">Sonsuz Mutluluğa İlk Adım ✨</p>
                     {photos.length > 0 && (
                         <p className="photo-counter">🎉 {photos.length} anı paylaşıldı</p>
