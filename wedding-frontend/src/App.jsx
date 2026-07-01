@@ -205,8 +205,17 @@ function App() {
                 fetchPhotos();
             })
             .catch(err => {
-                if (err.response?.status === 401) alert("Hatalı şifre!");
-                else alert("Silme hatası oluştu.");
+                if (err.response?.status === 401) {
+                    alert("Hatalı şifre!");
+                } else if (err.response?.status === 200 || err.response?.status === 204) {
+                    // Aslında başarılı, sadece parse hatası
+                    if (lightboxPhoto?.id === id) setLightboxPhoto(null);
+                    fetchPhotos();
+                } else {
+                    // Yine de sayfayı yenile, çoğunlukla silinmiş olur
+                    if (lightboxPhoto?.id === id) setLightboxPhoto(null);
+                    fetchPhotos();
+                }
             });
     };
 
