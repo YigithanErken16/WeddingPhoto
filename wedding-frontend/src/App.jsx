@@ -103,6 +103,11 @@ function App() {
             alert("Lütfen isminizi yazın ve fotoğraf seçin!");
             return;
         }
+        if (selectedFiles.length > 20) {
+            alert("En fazla 20 fotoğraf seçebilirsiniz. Lütfen tekrar seçin.");
+            setSelectedFiles([]);
+            return;
+        }
         setLoading(true);
         setUploadProgress({ current: 0, total: selectedFiles.length });
 
@@ -222,8 +227,8 @@ function App() {
                 <div className="welcome-overlay">
                     <div className="welcome-card">
                         <div className="welcome-icon">💍</div>
-                        <h1 className="welcome-title">Tufan & İlayda</h1>
-                        <p className="welcome-subtitle">Sonsuz Mutluluğa İlk Adım ✨</p>
+                        <h1 className="welcome-title">İlayda & Tufan</h1>
+                        <p className="welcome-subtitle">5 Temmuz 2026 · Düğün Anıları 💍</p>
                         <p className="welcome-text">
                             Bu özel günde çektiğiniz anıları bizimle paylaşın.
                             Fotoğraflarınızı yükleyin, diğer misafirlerin paylaştıklarını
@@ -290,7 +295,7 @@ function App() {
             {showQR && (
                 <div className="qr-overlay" onClick={() => setShowQR(false)}>
                     <div className="qr-card" onClick={e => e.stopPropagation()}>
-                        <h2 className="qr-couple-names">Tufan & İlayda</h2>
+                        <h2 className="qr-couple-names">İlayda & Tufan</h2>
                         <p className="qr-text">Anılarını bizimle paylaşarak bu özel günü ölümsüzleştir!</p>
                         <div className="qr-container">
                             <QRCodeSVG value={window.location.href} size={200} />
@@ -304,7 +309,7 @@ function App() {
             <div className="header-section">
                 <div className="title-group">
                     <h1 className="main-title">İlayda & Tufan</h1>
-                    <p className="couple-subtitle">Sonsuz Mutluluğa İlk Adım ✨</p>
+                    <p className="couple-subtitle">5 Temmuz 2026 · Düğün Anıları 💍</p>
                     {photos.length > 0 && (
                         <p className="photo-counter">🎉 {photos.length} anı paylaşıldı</p>
                     )}
