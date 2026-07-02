@@ -310,6 +310,9 @@ function App() {
                             <QRCodeSVG value={window.location.href} size={200} />
                         </div>
                         <button className="btn-secondary" onClick={() => setShowQR(false)}>Kapat</button>
+                        <p style={{ fontSize: '10px', color: '#b89a6a', opacity: 0.5, letterSpacing: '0.08em', margin: '12px 0 0', fontFamily: "'Jost', sans-serif", fontWeight: 300 }}>
+                            Made by Yiğithan Erken
+                        </p>
                     </div>
                 </div>
             )}
@@ -325,6 +328,9 @@ function App() {
                 </div>
                 <button onClick={() => setShowQR(true)} className="btn-qr">📲 Paylaş</button>
             </div>
+            <p style={{ fontSize: '11px', color: '#b89a6a', opacity: 0.45, letterSpacing: '0.08em', margin: '-10px 0 0', textAlign: 'center', fontFamily: "'Jost', sans-serif", fontWeight: 300 }}>
+                Made by Yiğithan Erken
+            </p>
 
             {/* UPLOAD */}
             <div className="upload-card">
