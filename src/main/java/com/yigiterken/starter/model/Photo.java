@@ -1,13 +1,16 @@
 package com.yigiterken.starter.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Data
-@Table(name="photos")
+@Getter
+@Setter
+@Table(name = "photos")
 public class Photo {
 
     @Id
@@ -18,21 +21,16 @@ public class Photo {
 
     private String imageUrl;
 
+    // Cloudinary'den silmek için gerekli, istemciye gönderilmez
+    @JsonIgnore
     private String publicId;
 
     private LocalDateTime uploadedAt;
 
-    private int likeCount =0;
+    private int likeCount = 0;
 
     @PrePersist
-    protected void onCreate(){
+    protected void onCreate() {
         uploadedAt = LocalDateTime.now();
-    }
-
-    public void increaseLikeCount(){
-        this.likeCount++;
-    }
-    public void decreaseLikeCount(){
-        this.likeCount--;
     }
 }

@@ -10,15 +10,15 @@ import java.util.List;
 
 public interface IPhotoController {
 
-    public ResponseEntity<String> uploadPhoto(MultipartFile file,String uploaderName) throws IOException;
+    ResponseEntity<String> uploadPhoto(MultipartFile file, String uploaderName) throws IOException;
 
-    public ResponseEntity<List<Photo>> getAllPhotos();
+    ResponseEntity<List<Photo>> getAllPhotos();
 
-    public ResponseEntity<String> deletePhoto(Long id, String adminPassword);
+    ResponseEntity<String> deletePhoto(Long id, String adminPassword);
 
-    public ResponseEntity<Void> likePhoto(Long id);
+    ResponseEntity<Void> likePhoto(Long id);
 
-    public ResponseEntity<Void> unLikePhoto(Long id);
+    ResponseEntity<Void> unLikePhoto(Long id);
 
-    public void downloadAllPhotosAsZip(HttpServletResponse response, String adminPassword);
+    void downloadAllPhotosAsZip(HttpServletResponse response, String adminPassword) throws IOException;
 }

@@ -35,6 +35,9 @@ build/
 # ===== Hassas bilgiler - GitHub'a YUKLENMEMELI =====
 src/main/resources/application.properties
 **/application.properties
+.env
+.env.*
+!.env.example
 
 # Frontend
 node_modules/

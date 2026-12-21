@@ -2,17 +2,21 @@ package com.yigiterken.starter.service.impl;
 
 import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
+import com.yigiterken.starter.exception.PhotoNotFoundException;
 import com.yigiterken.starter.model.Photo;
 import com.yigiterken.starter.repository.PhotoRepository;
 import com.yigiterken.starter.service.IPhotoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
+import java.net.URI;
+import java.net.URLConnection;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -21,8 +25,10 @@ import java.util.zip.ZipOutputStream;
 @Service
 public class PhotoServiceImpl implements IPhotoService {
 
+    private static final Logger log = LoggerFactory.getLogger(PhotoServiceImpl.class);
+    private static final int MAX_NAME_LENGTH = 60;
+    private static final int TIMEOUT_MS = 10_000;
 
-    // Cloudinary injection
     private final Cloudinary cloudinary;
     private final PhotoRepository photoRepository;
 
@@ -32,20 +38,28 @@ public class PhotoServiceImpl implements IPhotoService {
     }
 
     @Override
-    public String uploadPhoto(MultipartFile file,String uploaderName) throws IOException {
+    public String uploadPhoto(MultipartFile file, String uploaderName) throws IOException {
         if (file.isEmpty()) {
             throw new IllegalArgumentException("Lütfen bir fotoğraf seçin!");
         }
-        // 1. Cloudinary'ye Yükle
-        Map uploadResult = cloudinary.uploader().upload(file.getBytes(), ObjectUtils.emptyMap());
-        String url = uploadResult.get("secure_url").toString();
-        String publicId = uploadResult.get("public_id").toString();
+        if (file.getContentType() == null || !file.getContentType().startsWith("image/")) {
+            throw new IllegalArgumentException("Sadece fotoğraf yükleyebilirsiniz!");
+        }
+        String name = uploaderName.trim();
+        if (name.isEmpty() || name.length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("İsim 1-" + MAX_NAME_LENGTH + " karakter olmalı!");
+        }
 
-        // 2. Veritabanına Kaydet
+        // 1. Cloudinary'ye yükle (resource_type "image": resim olmayan dosyayı Cloudinary de reddeder)
+        Map<?, ?> uploadResult = cloudinary.uploader()
+                .upload(file.getBytes(), ObjectUtils.asMap("resource_type", "image"));
+        String url = uploadResult.get("secure_url").toString();
+
+        // 2. Veritabanına kaydet
         Photo photo = new Photo();
         photo.setImageUrl(url);
-        photo.setPublicId(publicId);
-        photo.setUploaderName(uploaderName);
+        photo.setPublicId(uploadResult.get("public_id").toString());
+        photo.setUploaderName(name);
         photoRepository.save(photo);
 
         return url;
@@ -57,16 +71,16 @@ public class PhotoServiceImpl implements IPhotoService {
     }
 
     @Override
-    public void deletePhoto(Long id) throws IOException {
+    public void deletePhoto(Long id) {
         Photo photo = photoRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Fotoğraf bulunamadı!"));
+                .orElseThrow(() -> new PhotoNotFoundException(id));
 
-        // Cloudinary'den de sil (eski fotoğraflarda publicId olmayabilir, o yüzden kontrol ediyoruz)
+        // Eski fotoğraflarda publicId olmayabilir
         if (photo.getPublicId() != null && !photo.getPublicId().isEmpty()) {
             try {
                 cloudinary.uploader().destroy(photo.getPublicId(), ObjectUtils.emptyMap());
             } catch (Exception e) {
-                System.err.println("Cloudinary'den silinemedi (ID: " + id + ") - Hata: " + e.getMessage());
+                log.warn("Fotoğraf Cloudinary'den silinemedi (id: {})", id, e);
             }
         }
 
@@ -74,56 +88,61 @@ public class PhotoServiceImpl implements IPhotoService {
     }
 
     @Override
+    @Transactional
     public void likePhoto(Long id) {
-        Photo photo = photoRepository.findById(id).orElseThrow();
-        photo.increaseLikeCount();
-        photoRepository.save(photo);
-    }
-
-    @Override
-    public void unLikePhoto(Long id) {
-        Photo photo = photoRepository.findById(id).orElseThrow();
-        photo.decreaseLikeCount();
-        photoRepository.save(photo);
-    }
-
-    @Override
-    public void downloadAllPhotosAsZip(OutputStream outputStream) {
-        List<Photo> allPhotos = getAllPhotos();
-
-        try (ZipOutputStream zos = new ZipOutputStream(outputStream)) {
-            for (Photo photo : allPhotos) {
-                try {
-                    // Cloudinary'den fotoğrafı çek
-                    URL url = new URL(photo.getImageUrl());
-                    HttpURLConnection connection = (HttpURLConnection) url.openConnection();
-                    connection.setRequestMethod("GET");
-                    InputStream is = connection.getInputStream();
-
-                    // Klasör ve dosya ismini hazırla
-                    String folderName = photo.getUploaderName() != null ? photo.getUploaderName() : "Bilinmeyen";
-                    folderName = folderName.replaceAll("[\\\\/:*?\"<>|]", "_");
-                    String fileName = folderName + "/fotograf_" + photo.getId() + ".jpg";
-
-                    // ZIP içine ekle
-                    ZipEntry zipEntry = new ZipEntry(fileName);
-                    zos.putNextEntry(zipEntry);
-
-                    byte[] bytes = new byte[1024];
-                    int length;
-                    while ((length = is.read(bytes)) >= 0) {
-                        zos.write(bytes, 0, length);
-                    }
-
-                    zos.closeEntry();
-                    is.close();
-                } catch (Exception e) {
-                    System.err.println("Bu fotoğraf ZIP'e eklenemedi (ID: " + photo.getId() + ") - Hata: " + e.getMessage());
-                }
-            }
-        } catch (Exception e) {
-            System.err.println("ZIP oluşturma genel hatası: " + e.getMessage());
+        if (photoRepository.incrementLikeCount(id) == 0) {
+            throw new PhotoNotFoundException(id);
         }
     }
 
+    @Override
+    @Transactional
+    public void unLikePhoto(Long id) {
+        if (photoRepository.decrementLikeCount(id) == 0) {
+            throw new PhotoNotFoundException(id);
+        }
+    }
+
+    @Override
+    public void downloadAllPhotosAsZip(OutputStream outputStream) throws IOException {
+        try (ZipOutputStream zos = new ZipOutputStream(outputStream)) {
+            for (Photo photo : getAllPhotos()) {
+                byte[] image;
+                try {
+                    image = fetchImage(photo.getImageUrl());
+                } catch (Exception e) {
+                    // Tek bir fotoğraf indirilemezse arşivin kalanı yine de hazırlanır
+                    log.warn("Fotoğraf ZIP'e eklenemedi (id: {})", photo.getId(), e);
+                    continue;
+                }
+                zos.putNextEntry(new ZipEntry(zipEntryName(photo)));
+                zos.write(image);
+                zos.closeEntry();
+            }
+        }
+    }
+
+    private byte[] fetchImage(String imageUrl) throws IOException {
+        URLConnection connection = URI.create(imageUrl).toURL().openConnection();
+        connection.setConnectTimeout(TIMEOUT_MS);
+        connection.setReadTimeout(TIMEOUT_MS);
+        try (InputStream is = connection.getInputStream()) {
+            return is.readAllBytes();
+        }
+    }
+
+    // Her misafir için bir klasör: "Ad Soyad/fotograf_12.jpg"
+    private String zipEntryName(Photo photo) {
+        String folder = photo.getUploaderName() == null ? "" : photo.getUploaderName();
+        folder = folder.replaceAll("[\\\\/:*?\"<>|]", "_").replaceAll("^\\.+|\\.+$", "").trim();
+        if (folder.isEmpty()) {
+            folder = "Bilinmeyen";
+        }
+        String url = photo.getImageUrl();
+        String extension = url.substring(url.lastIndexOf('.') + 1);
+        if (!extension.matches("[A-Za-z0-9]{2,5}")) {
+            extension = "jpg";
+        }
+        return folder + "/fotograf_" + photo.getId() + "." + extension;
+    }
 }

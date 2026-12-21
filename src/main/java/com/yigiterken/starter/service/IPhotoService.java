@@ -9,15 +9,15 @@ import java.util.List;
 
 public interface IPhotoService {
 
-    public String uploadPhoto(MultipartFile file,String uploaderName) throws IOException;
+    String uploadPhoto(MultipartFile file, String uploaderName) throws IOException;
 
-    public List<Photo> getAllPhotos();
+    List<Photo> getAllPhotos();
 
-    public void deletePhoto(Long id) throws IOException;
+    void deletePhoto(Long id);
 
-    public void likePhoto(Long id);
+    void likePhoto(Long id);
 
-    public void unLikePhoto(Long id);
+    void unLikePhoto(Long id);
 
-    public void downloadAllPhotosAsZip(OutputStream outputStream);
+    void downloadAllPhotosAsZip(OutputStream outputStream) throws IOException;
 }

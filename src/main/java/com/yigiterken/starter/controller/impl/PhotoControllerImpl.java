@@ -1,6 +1,7 @@
 package com.yigiterken.starter.controller.impl;
 
 import com.yigiterken.starter.controller.IPhotoController;
+import com.yigiterken.starter.exception.InvalidAdminPasswordException;
 import com.yigiterken.starter.model.Photo;
 import com.yigiterken.starter.service.IPhotoService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,33 +11,34 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
 
 @RestController
 @RequestMapping("/rest/api/photo")
-@CrossOrigin(origins = "*")
 public class PhotoControllerImpl implements IPhotoController {
 
+    // Şifre URL'de değil header'da taşınır; URL'ler sunucu kayıtlarına düşer
+    private static final String ADMIN_HEADER = "X-Admin-Password";
 
     private final IPhotoService photoService;
+    private final String adminPassword;
 
-    @Value("${admin.password}")
-    private String adminPassword;
-
-    public PhotoControllerImpl(IPhotoService photoService){
+    public PhotoControllerImpl(IPhotoService photoService,
+                               @Value("${admin.password}") String adminPassword) {
+        if (adminPassword.isBlank()) {
+            throw new IllegalStateException("admin.password boş olamaz");
+        }
         this.photoService = photoService;
+        this.adminPassword = adminPassword;
     }
-
-
 
     @PostMapping("/upload")
     @Override
     public ResponseEntity<String> uploadPhoto(@RequestParam("file") MultipartFile file,
                                               @RequestParam("uploaderName") String uploaderName) throws IOException {
-
-        String imageUrl = photoService.uploadPhoto(file,uploaderName);
-        return ResponseEntity.ok(imageUrl);
-
+        return ResponseEntity.ok(photoService.uploadPhoto(file, uploaderName));
     }
 
     @GetMapping("/list")
@@ -48,16 +50,10 @@ public class PhotoControllerImpl implements IPhotoController {
     @DeleteMapping("/delete/{id}")
     @Override
     public ResponseEntity<String> deletePhoto(@PathVariable Long id,
-                                              @RequestParam(value = "adminPassword", required = false) String adminPasswordInput) {
-        if (adminPasswordInput == null || !adminPasswordInput.equals(adminPassword)) {
-            return ResponseEntity.status(401).body("Hatalı şifre!");
-        }
-        try {
-            photoService.deletePhoto(id);
-            return ResponseEntity.ok("Fotoğraf başarıyla silindi");
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Silme hatası: " + e.getMessage());
-        }
+                                              @RequestHeader(value = ADMIN_HEADER, required = false) String password) {
+        checkAdmin(password);
+        photoService.deletePhoto(id);
+        return ResponseEntity.ok("Fotoğraf başarıyla silindi");
     }
 
     @PostMapping("/like/{id}")
@@ -74,22 +70,21 @@ public class PhotoControllerImpl implements IPhotoController {
         return ResponseEntity.ok().build();
     }
 
-    @GetMapping(value = "/download-all", produces = "application/zip")
+    @GetMapping("/download-all")
     @Override
     public void downloadAllPhotosAsZip(HttpServletResponse response,
-                                       @RequestParam(value = "adminPassword", required = false) String adminPasswordInput) {
-        if (adminPasswordInput == null || !adminPasswordInput.equals(adminPassword)) {
-            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-            return;
-        }
-        response.setStatus(HttpServletResponse.SC_OK);
-        response.addHeader("Content-Disposition", "attachment; filename=\"dugun_fotograflari.zip\"");
+                                       @RequestHeader(value = ADMIN_HEADER, required = false) String password) throws IOException {
+        checkAdmin(password);
+        response.setContentType("application/zip");
+        response.setHeader("Content-Disposition", "attachment; filename=\"dugun_fotograflari.zip\"");
+        photoService.downloadAllPhotosAsZip(response.getOutputStream());
+    }
 
-        try {
-            photoService.downloadAllPhotosAsZip(response.getOutputStream());
-        } catch (IOException e) {
-            System.err.println("Tarayıcıya veri gönderilirken hata oluştu: " + e.getMessage());
-            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+    private void checkAdmin(String password) {
+        // MessageDigest.isEqual sabit sürede karşılaştırır, şifre cevap süresinden tahmin edilemez
+        if (password == null || !MessageDigest.isEqual(
+                password.getBytes(StandardCharsets.UTF_8), adminPassword.getBytes(StandardCharsets.UTF_8))) {
+            throw new InvalidAdminPasswordException();
         }
     }
 }
